@@ -3,7 +3,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte';
 	import { goto } from '$lib/nav';
-	import { formatBytes } from '$lib/format';
+	import { formatBytes, formatPct } from '$lib/format';
 	import { session, signOut, storageUsage } from '$lib/state/session.svelte';
 	import { setTheme, ui } from '$lib/state/ui.svelte';
 	import Avatar from './Avatar.svelte';
@@ -50,7 +50,7 @@
 
 		{#if usage.total}
 			<div class="card stor" class:full>
-				<div class="head"><Icon name={full ? 'error' : 'cloud'} size={24} fill={full} />{t('account.storage_pct', { pct: Math.round(usage.pct), total: formatBytes(usage.total) })}</div>
+				<div class="head"><Icon name={full ? 'error' : 'cloud'} size={24} fill={full} />{t('account.storage_pct', { pct: formatPct(usage.pct), total: formatBytes(usage.total) })}</div>
 				<div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(usage.pct)}><div style="width:{Math.max(usage.pct, usage.used > 0 ? 1 : 0)}%"></div></div>
 				<div class="sub">{t('account.storage_used', { used: formatBytes(usage.used), total: formatBytes(usage.total) })}</div>
 				<button class="link" onclick={() => go('/settings/storage')}>{t('sidebar.gerer_le_stockage')}</button>

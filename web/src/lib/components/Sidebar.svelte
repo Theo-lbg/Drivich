@@ -88,7 +88,7 @@
 
 	<div class="foot">
 		<div class="storage" class:full>
-			<p class="mtitle"><Icon name={full ? 'error' : 'cloud'} size={24} fill={full} />{t('drawer.stockage', { pct: Math.round(usage.pct) })}</p>
+			<p class="mtitle"><Icon name={full ? 'error' : 'cloud'} size={24} fill={full} />{t('sidebar.stockage')}</p>
 			<p class="dtitle">{t('sidebar.stockage')}</p>
 			<p class="amount">{limitLabel ? t('sidebar.used_of', { used: formatBytes(usedShown), total: limitLabel }) : t('sidebar.used', { used: formatBytes(usedShown) })}</p>
 			<div class="bar" role="progressbar" aria-label={t('sidebar.espace_de_stockage_utilise')} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct(usedShown, total))}>
@@ -338,9 +338,11 @@
 		.storage.full .mtitle :global(svg) {
 			color: var(--danger);
 		}
-		.dtitle,
-		.amount {
+		.dtitle {
 			display: none;
+		}
+		.amount {
+			margin: 0 0 8px;
 		}
 		.storage .bar {
 			margin: 0 0 12px;
