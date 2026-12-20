@@ -1303,3 +1303,54 @@ async fn office_previews_are_requested_once_and_degrade_without_a_converter() {
         "state was {state}"
     );
 }
+
+/// First-run setup needs an empty instance: run it in a throwaway database.
+#[tokio::test]
+async fn setup_runs_once_and_stays_closed_without_users() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL must point to a test PostgreSQL");
+    let admin = db::connect(&url, 1).await.unwrap();
+    let name = format!("drivich_setup_{}", Uuid::new_v4().simple());
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let (base, _) = url.rsplit_once('/').unwrap();
+    let pool = db::connect(&format!("{base}/{name}"), 2).await.unwrap();
+    db::migrate(&pool).await.unwrap();
+
+    assert!(!users::setup_completed(&pool).await.unwrap());
+    let first =
+        users::create_first_admin(&pool, "root@example.test", "Root", "a-long-enough-password")
+            .await
+            .unwrap();
+    assert!(first.is_admin);
+    assert!(users::setup_completed(&pool).await.unwrap());
+    let again = users::create_first_admin(
+        &pool,
+        "other@example.test",
+        "Other",
+        "a-long-enough-password",
+    )
+    .await;
+    assert!(matches!(again, Err(CoreError::Conflict(_))), "{again:?}");
+
+    // Even with no account left (removed by hand), setup does not reopen.
+    sqlx::query("DELETE FROM users")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(users::setup_completed(&pool).await.unwrap());
+    let reopened =
+        users::create_first_admin(&pool, "evil@example.test", "Evil", "a-long-enough-password")
+            .await;
+    assert!(
+        matches!(reopened, Err(CoreError::Conflict(_))),
+        "{reopened:?}"
+    );
+
+    pool.close().await;
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP DATABASE {name}")))
+        .execute(&admin)
+        .await
+        .unwrap();
+}

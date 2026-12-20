@@ -9,16 +9,38 @@ const TTL_MS = 12 * 3_600_000;
 
 export type Release = { version: string; url: string };
 
-/** "v1.2.3" → [1, 2, 3]; anything non-numeric after the first dash is ignored. */
-function parts(v: string): number[] {
-	return v.replace(/^v/i, '').split('-')[0].split('.').map((n) => Number.parseInt(n, 10) || 0);
+/** "v1.2.3-rc.1+build" → { core: [1, 2, 3], pre: ['rc', '1'] } (build metadata ignored). */
+function parse(v: string): { core: number[]; pre: string[] } {
+	const [main, ...rest] = v.trim().replace(/^v/i, '').split('+')[0].split('-');
+	const pre = rest.join('-');
+	return {
+		core: main.split('.').map((n) => Number.parseInt(n, 10) || 0),
+		pre: pre ? pre.split('.') : []
+	};
 }
 
+/** Semantic-version order of two pre-release identifiers ("rc" vs "beta", "2" vs "10"). */
+function comparePre(a: string, b: string): number {
+	const na = /^\d+$/.test(a);
+	const nb = /^\d+$/.test(b);
+	if (na && nb) return Number(a) - Number(b);
+	if (na !== nb) return na ? -1 : 1; // numbers sort before words
+	return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Whether `latest` comes after `current`; a final release comes after its pre-releases. */
 export function isNewer(latest: string, current: string): boolean {
-	const a = parts(latest);
-	const b = parts(current);
-	for (let i = 0; i < Math.max(a.length, b.length); i++) {
-		const d = (a[i] ?? 0) - (b[i] ?? 0);
+	const a = parse(latest);
+	const b = parse(current);
+	for (let i = 0; i < Math.max(a.core.length, b.core.length); i++) {
+		const d = (a.core[i] ?? 0) - (b.core[i] ?? 0);
+		if (d !== 0) return d > 0;
+	}
+	if (!a.pre.length || !b.pre.length) return !a.pre.length && b.pre.length > 0;
+	for (let i = 0; i < Math.max(a.pre.length, b.pre.length); i++) {
+		if (a.pre[i] === undefined) return false; // shorter = earlier (rc < rc.1)
+		if (b.pre[i] === undefined) return true;
+		const d = comparePre(a.pre[i], b.pre[i]);
 		if (d !== 0) return d > 0;
 	}
 	return false;

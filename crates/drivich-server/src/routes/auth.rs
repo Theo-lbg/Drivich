@@ -42,7 +42,7 @@ fn time_days(days: i64) -> time::Duration {
 }
 
 async fn status(State(st): State<AppState>) -> ApiResult<Json<Value>> {
-    let setup_required = users::count(&st.pool).await? == 0;
+    let setup_required = !users::setup_completed(&st.pool).await?;
     let signup = settings::get_bool(&st.pool, settings::ALLOW_SIGNUP, false).await?;
     Ok(Json(json!({
         "setup_required": setup_required,

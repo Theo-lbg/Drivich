@@ -42,6 +42,8 @@ pub async fn get_i64(pool: &Pool, key: &str) -> Result<Option<i64>> {
 pub const ALLOW_SIGNUP: &str = "allow_signup";
 pub const DEFAULT_QUOTA: &str = "default_quota_bytes";
 pub const IMMICH_URL: &str = "immich_url";
+/// Set once the first administrator exists; never cleared by the application.
+pub const SETUP_COMPLETE: &str = "setup_complete";
 
 /// The Immich address to show to `user`: their own, else the server default.
 pub async fn effective_immich_url(pool: &Pool, personal: Option<&str>) -> Result<Option<String>> {
