@@ -19,6 +19,18 @@ export function formatBytes(n: number | null | undefined): string {
 	return `${v.toLocaleString(locale(), { maximumFractionDigits: digits, minimumFractionDigits: 0 })} ${t(UNIT_KEYS[i])}`;
 }
 
+/**
+ * Percentage for display, localised and never "0" when something is used:
+ * "< 0,1" below 0.1 %, one decimal below 10 % ("2,4"), whole number above.
+ */
+export function formatPct(p: number): string {
+	if (p <= 0) return '0';
+	const fmt = (v: number, digits: number) => v.toLocaleString(locale(), { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+	if (p < 0.1) return `< ${fmt(0.1, 1)}`;
+	if (p < 10) return fmt(Math.floor(p * 10) / 10, 1);
+	return fmt(Math.floor(p), 0);
+}
+
 const DAY = 86_400_000;
 
 /** Compact date: time today, "5 Oct" this year, "5 Oct 2024" otherwise (localised). */

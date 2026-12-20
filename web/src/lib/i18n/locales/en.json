@@ -98,7 +98,6 @@
 	"dialogs.vider_la_corbeille": "Empty the trash?",
 	"dialogs.vider_la_corbeille_2": "Empty trash",
 	"drawer.aide_et_commentaires": "Help and feedback",
-	"drawer.stockage": "Storage ({pct}%)",
 	"drive.mon_drive_drivich": "My files – Drivich",
 	"error.aborted": "Canceled",
 	"error.conflict": "Conflict: this action is not possible in the current state",
