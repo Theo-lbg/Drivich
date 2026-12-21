@@ -317,14 +317,6 @@ async fn search_all(
     AuthUser(u): AuthUser,
     Query(q): Query<SearchQuery>,
 ) -> ApiResult<Json<Page>> {
-    let offset = match q.cursor.as_deref() {
-        None => 0,
-        Some(c) => c
-            .parse::<i64>()
-            .ok()
-            .filter(|n| *n >= 0)
-            .ok_or_else(|| CoreError::bad("invalid cursor"))?,
-    };
     let p = SearchParams {
         q: q.q,
         name: q.name,
@@ -336,7 +328,7 @@ async fn search_all(
         location: q.location.filter(|l| !l.is_empty()),
         in_folder: q.in_folder,
         limit: q.limit.unwrap_or(50),
-        offset,
+        cursor: q.cursor.filter(|c| !c.is_empty()),
     };
     Ok(Json(search::search(&st.pool, u.id, p).await?))
 }

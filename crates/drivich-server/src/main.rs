@@ -5,6 +5,7 @@
 
 use drivich_core::config::Config;
 use drivich_core::db;
+use drivich_core::settings;
 use drivich_core::storage::Storage;
 use drivich_core::uploads::Limits;
 use drivich_server::routes;
@@ -30,6 +31,14 @@ async fn main() -> anyhow::Result<()> {
     let cfg = Config::from_env()?;
     let pool = db::connect(&cfg.database_url, cfg.db_max_connections).await?;
     db::migrate(&pool).await?;
+    settings::apply_overrides(&pool, &cfg.settings_overrides).await?;
+    for o in &cfg.settings_overrides {
+        tracing::info!(
+            setting = o.key,
+            from = o.env,
+            "setting fixed by the environment"
+        );
+    }
     let storage = Storage::new(cfg.data_dir.clone());
     storage.init().await?;
     let has_files: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM blobs)")

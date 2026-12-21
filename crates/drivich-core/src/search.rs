@@ -15,8 +15,10 @@ use crate::db::Pool;
 use crate::error::{CoreError, Result};
 use crate::models::{Node, node_select};
 use crate::nodes::{Page, type_predicate};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{DateTime, Utc};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Postgres, QueryBuilder};
 use uuid::Uuid;
 
@@ -40,7 +42,37 @@ pub struct SearchParams {
     pub location: Option<String>,
     pub in_folder: Option<Uuid>,
     pub limit: i64,
-    pub offset: i64,
+    /// Opaque `next_cursor` of the previous page; `None` = first page.
+    pub cursor: Option<String>,
+}
+
+/// Where the previous page stopped, in the result order: name-match rank,
+/// then most recently modified first, then id. Keyset paging costs the same on
+/// page 100 as on page 1, unlike OFFSET.
+#[derive(Debug, Serialize, Deserialize)]
+struct SearchCursor {
+    r: i32,
+    ts: DateTime<Utc>,
+    id: Uuid,
+}
+
+fn encode_cursor(c: &SearchCursor) -> String {
+    URL_SAFE_NO_PAD.encode(serde_json::to_vec(c).unwrap_or_default())
+}
+
+fn decode_cursor(raw: &str) -> Result<SearchCursor> {
+    let bytes = URL_SAFE_NO_PAD
+        .decode(raw)
+        .map_err(|_| CoreError::bad("invalid cursor"))?;
+    serde_json::from_slice(&bytes).map_err(|_| CoreError::bad("invalid cursor"))
+}
+
+/// A result row and its name-match rank (0 exact, 1 prefix, 2 contains, 3 other).
+#[derive(FromRow)]
+struct Hit {
+    #[sqlx(flatten)]
+    node: Node,
+    search_rank: i32,
 }
 
 fn escape_like(s: &str) -> String {
@@ -62,12 +94,39 @@ pub async fn search(pool: &Pool, user: Uuid, p: SearchParams) -> Result<Page> {
     let name = clean(&p.name);
     let words = clean(&p.words);
 
+    let after = p.cursor.as_deref().map(decode_cursor).transpose()?;
+
     let mut qb: QueryBuilder<Postgres> = QueryBuilder::new(VISIBLE_CTE);
     qb.push_bind(user);
     qb.push(" UNION SELECT c.id FROM nodes c JOIN shared_tree t ON c.parent_id = t.id) ");
+    // The filtered rows go in a subquery so that the rank has a name the paging
+    // condition and the ORDER BY can both use.
+    qb.push("SELECT * FROM (");
     // Non-owners get a conservative role label; actions are re-authorized server-side.
     let role_expr = format!("CASE WHEN n.owner_id = '{user}'::uuid THEN 'owner' ELSE 'viewer' END");
-    qb.push(node_select(&role_expr));
+    let select = node_select(&role_expr);
+    let (columns, from) = select
+        .split_once(" FROM nodes n ")
+        .expect("NODE_SELECT reads from `nodes n`");
+    qb.push(columns).push(", ");
+    match q.as_ref().or(name.as_ref()) {
+        // Exact name first, then names that start with the text, then the rest.
+        Some(text) => {
+            let lq = text.to_lowercase();
+            qb.push("CASE WHEN lower(n.name) = ").push_bind(lq.clone());
+            qb.push(" THEN 0 WHEN lower(n.name) LIKE ")
+                .push_bind(format!("{}%", escape_like(&lq)))
+                .push(" ESCAPE '\\'");
+            qb.push(" THEN 1 WHEN lower(n.name) LIKE ")
+                .push_bind(format!("%{}%", escape_like(&lq)))
+                .push(" ESCAPE '\\'");
+            qb.push(" THEN 2 ELSE 3 END");
+        }
+        None => {
+            qb.push("3");
+        }
+    }
+    qb.push(" AS search_rank FROM nodes n ").push(from);
     qb.push(" WHERE (n.owner_id = ").push_bind(user);
     qb.push(" OR n.id IN (SELECT id FROM shared_tree))");
 
@@ -142,31 +201,33 @@ pub async fn search(pool: &Pool, user: Uuid, p: SearchParams) -> Result<Page> {
             .push("))");
     }
 
-    qb.push(" ORDER BY ");
-    if let Some(q) = q.as_ref().or(name.as_ref()) {
-        let lq = q.to_lowercase();
-        qb.push("CASE WHEN lower(n.name) = ").push_bind(lq.clone());
-        qb.push(" THEN 0 WHEN lower(n.name) LIKE ")
-            .push_bind(format!("{}%", escape_like(&lq)))
-            .push(" ESCAPE '\\'");
-        qb.push(" THEN 1 WHEN lower(n.name) LIKE ")
-            .push_bind(format!("%{}%", escape_like(&lq)))
-            .push(" ESCAPE '\\'");
-        qb.push(" THEN 2 ELSE 3 END, ");
+    qb.push(") hits");
+    if let Some(c) = &after {
+        // Strictly after the last row of the previous page, in the ORDER BY below.
+        qb.push(" WHERE hits.search_rank > ").push_bind(c.r);
+        qb.push(" OR (hits.search_rank = ").push_bind(c.r);
+        qb.push(" AND (hits.updated_at < ").push_bind(c.ts);
+        qb.push(" OR (hits.updated_at = ").push_bind(c.ts);
+        qb.push(" AND hits.id > ").push_bind(c.id).push(")))");
     }
-    qb.push("n.updated_at DESC, n.id LIMIT ")
+    qb.push(" ORDER BY hits.search_rank, hits.updated_at DESC, hits.id LIMIT ")
         .push_bind(limit + 1);
-    qb.push(" OFFSET ").push_bind(p.offset.max(0));
 
-    let mut rows: Vec<Node> = qb.build_query_as().fetch_all(pool).await?;
+    let mut rows: Vec<Hit> = qb.build_query_as().fetch_all(pool).await?;
     let next = if rows.len() as i64 > limit {
         rows.truncate(limit as usize);
-        Some((p.offset.max(0) + limit).to_string())
+        rows.last().map(|h| {
+            encode_cursor(&SearchCursor {
+                r: h.search_rank,
+                ts: h.node.updated_at,
+                id: h.node.id,
+            })
+        })
     } else {
         None
     };
     Ok(Page {
-        items: rows,
+        items: rows.into_iter().map(|h| h.node).collect(),
         next_cursor: next,
     })
 }

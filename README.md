@@ -29,7 +29,7 @@
 | **Mobile** | interface adaptée aux petits écrans et **installable** (manifeste + service worker qui ne met en cache que l'interface, jamais l'API ni vos fichiers) |
 | **Partage** | avec des utilisateurs (lecteur / commentateur / éditeur, hérité par les sous-dossiers), **liens publics** (expiration, révocation), « Partagés avec moi » |
 | **Langues** | interface en **français** (par défaut), English, Español et Deutsch ; choix par utilisateur dans Paramètres › Compte (ou « automatique » = langue du navigateur), aussi sur les pages de connexion ; ajouter une langue = un fichier JSON dans `web/src/lib/i18n/locales/` |
-| **Administration** | comptes, quotas, inscriptions, état du serveur, de la base et des tâches ; **pause et concurrence par type de tâche** ; **sauvegardes automatiques de la base** (dump quotidien, 14 conservés, téléchargeables) |
+| **Administration** | comptes, quotas, inscriptions (ces réglages peuvent aussi être fixés par des variables `DRIVICH_CONFIG_*`, voir `.env.example`), état du serveur, de la base et des tâches ; **pause et concurrence par type de tâche** ; **sauvegardes automatiques de la base** (dump quotidien, 14 conservés, téléchargeables) |
 | **Sécurité** | Argon2id, sessions révocables, CSRF, autorisations **uniquement côté serveur**, aucune synchronisation avec vos fichiers locaux |
 
 Limites connues (voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) : pas d'application mobile native (l'interface web est adaptée aux téléphones et **installable** comme application, PWA), l'édition de documents demande le conteneur ONLYOFFICE (~2-3 Go de RAM), pas encore d'extraction du texte des PDF et des documents Office pour la recherche ; l'API est décrite par un schéma **OpenAPI** généré ([docs/openapi.json](docs/openapi.json), servi aussi sur `/api/v1/openapi.json`) en plus de [docs/API.md](docs/API.md).
@@ -102,6 +102,8 @@ echo "DRIVICH_ONLYOFFICE_JWT_SECRET=$(head -c 48 /dev/urandom | base64 | tr -dc 
 Au démarrage, le serveur et le worker écrivent puis relisent un fichier `.drivich` dans chaque dossier de données (comme la vérification de montage d'Immich) : cela détecte les droits incorrects. Surtout, si la base connaît des fichiers mais que `library/files` est vide et sans marqueur, c'est presque sûrement qu'un disque n'est **pas monté** : Drivich refuse alors de démarrer au lieu de créer une seconde bibliothèque vide. Contournement (à vos risques) : `DRIVICH_IGNORE_MOUNT_CHECK_ERRORS=true`.
 
 ### Mise à jour et sauvegarde
+
+Avant de mettre à jour, lisez [docs/UPGRADING.md](docs/UPGRADING.md) ou les notes de la release : une section **🚨 Changements incompatibles** dit ce qu'il faut faire. L'administrateur voit aussi l'avertissement « Changement incompatible » dans la barre latérale.
 
 ```bash
 # Les migrations s'appliquent au démarrage, dans les deux cas.

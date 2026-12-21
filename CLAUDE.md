@@ -14,7 +14,8 @@ Alternative auto-hébergée à Google Drive, open source (AGPL-3.0-or-later, © 
 - Faible RAM/CPU : aucun fichier entier en mémoire. Pas de synchronisation avec les fichiers locaux.
 - Deux nœuds ne partagent **jamais** un blob (la clé de document ONLYOFFICE est son identifiant) : copier un fichier = copier les octets.
 - Tout fichier source commence par `SPDX-License-Identifier: AGPL-3.0-or-later` puis `Copyright (c) 2026 Theo-lbg`.
-- **Ne jamais committer ni pousser sans demande explicite.** `main` est protégée (PR + CI verte, squash). Branche : `feat|fix|chore|docs|test|refactor|style|hotfix|release/…`. Commit : `type(scope): description`, type parmi `feat fix docs style refactor test chore` (vérifié par `git-checks.yml`). Le hook `.claude/hooks/validate-bash.sh` bloque commits et pushs sur `main` ainsi que les force pushs.
+- **Tout changement incompatible** (API, compose, variables, comportement d'une installation existante) : le dire explicitement à l'utilisateur et ajouter une entrée « 🚨 Changements incompatibles » sous « Non publié » dans `docs/UPGRADING.md` (ce que ça casse, quoi faire). Titre de commit ou de PR avec `!` (`feat(search)!: …`) et libellé `breaking-change`. L'application avertit les administrateurs à partir de ces notes.
+- **Ne jamais committer ni pousser sans demande explicite.** `main` est protégée (PR + CI verte, squash). Branche : `feat|fix|chore|docs|test|refactor|style|hotfix|release/…`. Commit : `type(scope): description` (`type(scope)!: description` pour un changement incompatible), type parmi `feat fix docs style refactor test chore` (vérifié par `git-checks.yml`). Le hook `.claude/hooks/validate-bash.sh` bloque commits et pushs sur `main` ainsi que les force pushs.
 
 ## Commandes (celles de la CI)
 

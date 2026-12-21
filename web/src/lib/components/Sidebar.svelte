@@ -8,7 +8,7 @@
 	import { newMenuItems } from '$lib/newMenu';
 	import { nav } from '$lib/state/app.svelte';
 	import { session, storageUsage } from '$lib/state/session.svelte';
-	import { isNewer, latestRelease, type Release } from '$lib/updates';
+	import { breakingReleases, isNewer, latestRelease, type Release } from '$lib/updates';
 	import { ui } from '$lib/state/ui.svelte';
 	import FolderTree from './FolderTree.svelte';
 	import Icon from './Icon.svelte';
@@ -41,9 +41,12 @@
 
 	let latest = $state<Release | null>(null);
 	const updateAvailable = $derived(!!latest && !!session.version && isNewer(latest.version, session.version));
+	/** Releases between this server and the newest that announce a breaking change. */
+	const breaking = $derived(updateAvailable ? breakingReleases(latest) : []);
 	$effect(() => {
-		if (import.meta.env.VITE_DEMO === 'true' || !session.user?.is_admin) return;
-		latestRelease().then((r) => (latest = r));
+		const current = session.version;
+		if (import.meta.env.VITE_DEMO === 'true' || !session.user?.is_admin || !current) return;
+		latestRelease(current).then((r) => (latest = r));
 	});
 </script>
 
@@ -102,6 +105,18 @@
 		</div>
 		{#if updateAvailable && latest}
 			<a class="upd" href={latest.url} target="_blank" rel="noreferrer"><b>v{latest.version}</b><span>{t('sidebar.nouvelle_mise_a_jour')}</span></a>
+			{#if breaking.length}
+				<!-- Breaking change on the way: say so before the administrator updates. -->
+				<a class="upd breaking" href={breaking[0].url} target="_blank" rel="noreferrer">
+					<Icon name="warning" size={20} />
+					<span>
+						<b>{t('sidebar.changement_incompatible')}</b>
+						{breaking.length > 1
+							? t('sidebar.changements_incompatibles_detail', { versions: breaking.map((b) => 'v' + b.version).join(', ') })
+							: t('sidebar.changement_incompatible_detail', { version: 'v' + breaking[0].version })}
+					</span>
+				</a>
+			{/if}
 		{/if}
 	</div>
 </nav>
@@ -269,6 +284,24 @@
 	}
 	.upd:hover {
 		background: var(--hover-bg);
+	}
+	.upd.breaking {
+		justify-content: flex-start;
+		align-items: flex-start;
+		margin-top: 8px;
+		border-color: var(--danger);
+		color: var(--danger);
+	}
+	.upd.breaking span {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		color: var(--text-2);
+		font-size: 12px;
+	}
+	.upd.breaking b {
+		color: var(--danger);
+		font-size: 13px;
 	}
 	.bar {
 		height: 4px;

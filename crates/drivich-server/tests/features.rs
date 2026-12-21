@@ -79,6 +79,7 @@ impl Api {
             office_jwt_secret: None,
             office_server_url: "http://onlyoffice.invalid".into(),
             office_app_url: "http://server.invalid".into(),
+            settings_overrides: Vec::new(),
         };
         let mut w = Self {
             app: Router::new(),
@@ -568,6 +569,17 @@ fn jwt(secret: &str, claims: &Value) -> String {
 #[given("the server trusts proxy headers")]
 async fn trusts_proxy(w: &mut Api) {
     w.state_cfg.trust_proxy = true;
+    w.rebuild();
+}
+
+#[given(expr = "the environment variable {word} is {string}")]
+async fn config_env(w: &mut Api, env: String, value: String) {
+    // Locks the setting for this scenario's server only; nothing is written to the
+    // shared database (that part is covered by drivich-core's integration tests).
+    let found = drivich_core::settings::overrides_from(|k| (k == env).then(|| value.clone()))
+        .expect("a valid DRIVICH_CONFIG_* value");
+    assert_eq!(found.len(), 1, "{env} is not a DRIVICH_CONFIG_* setting");
+    w.state_cfg.settings_overrides.extend(found);
     w.rebuild();
 }
 

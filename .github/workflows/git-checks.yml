@@ -62,7 +62,8 @@ jobs:
             message=$(git log -1 --format=%s "origin/$HEAD_REF")
             COMMIT_NAME_VALID=false
             for PREFIX in $ALLOWED_PREFIXES; do
-              if [[ "$message" == $PREFIX\(*\):\ * ]]; then
+              # `type(scope)!: …` marks a breaking change (see docs/UPGRADING.md).
+              if [[ "$message" == $PREFIX\(*\):\ * || "$message" == $PREFIX\(*\)!:\ * ]]; then
                 COMMIT_NAME_VALID=true
                 echo "✅ $message respects prefix $PREFIX"
               else

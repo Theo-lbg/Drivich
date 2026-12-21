@@ -130,6 +130,19 @@ export interface BackupItem {
 	created_at: string;
 }
 
+/** A setting fixed by a DRIVICH_CONFIG_* variable: shown read-only. */
+export interface LockedSetting {
+	key: string;
+	env: string;
+}
+
+export interface AdminSettings {
+	allow_signup: boolean;
+	default_quota_bytes: number | null;
+	immich_url: string | null;
+	locked: LockedSetting[];
+}
+
 export interface AdminUserRow {
 	user: User;
 	used_bytes: number;

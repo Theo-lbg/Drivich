@@ -15,6 +15,8 @@
 	let allowSignup = $state(false);
 	let defaultQuotaGb = $state('');
 	let immichDefault = $state('');
+	/** Setting key → the DRIVICH_CONFIG_* variable that fixes it. */
+	let locked = $state<Record<string, string>>({});
 	let creating = $state(false);
 	let resetFor = $state<AdminUserRow | null>(null);
 	let nu = $state({ email: '', name: '', password: '', is_admin: false, quotaGb: '' });
@@ -29,6 +31,7 @@
 			allowSignup = s.allow_signup;
 			defaultQuotaGb = s.default_quota_bytes ? String(+(s.default_quota_bytes / GB).toFixed(2)) : '';
 			immichDefault = s.immich_url ?? '';
+			locked = Object.fromEntries(s.locked.map((l) => [l.key, l.env]));
 		} catch (e) {
 			errorToast(e);
 		}
@@ -77,7 +80,12 @@
 
 	async function saveSettings() {
 		try {
-			await api.adminSaveSettings({ allow_signup: allowSignup, default_quota_bytes: defaultQuotaGb.trim() ? Math.round(+defaultQuotaGb * GB) : null, immich_url: immichDefault.trim() || null });
+			// Settings fixed by the environment are never sent: the server would refuse them.
+			const body: Parameters<typeof api.adminSaveSettings>[0] = {};
+			if (!locked.allow_signup) body.allow_signup = allowSignup;
+			if (!locked.default_quota_bytes) body.default_quota_bytes = defaultQuotaGb.trim() ? Math.round(+defaultQuotaGb * GB) : null;
+			if (!locked.immich_url) body.immich_url = immichDefault.trim() || null;
+			await api.adminSaveSettings(body);
 			toast(t('users.parametres_enregistres'));
 		} catch (err) {
 			errorToast(err);
@@ -103,12 +111,17 @@
 
 <h3>{t('users.inscription_et_quotas')}</h3>
 <div class="opts">
-	<label class="chk"><input type="checkbox" bind:checked={allowSignup} /> {t('users.autoriser_les_inscriptions_depuis_la')}</label>
+	<div class="stack">
+		<label class="chk"><input type="checkbox" bind:checked={allowSignup} disabled={!!locked.allow_signup} /> {t('users.autoriser_les_inscriptions_depuis_la')}</label>
+		{#if locked.allow_signup}<small class="locked">{t('users.defini_par_variable', { name: locked.allow_signup })}</small>{/if}
+	</div>
 	<label class="dq">{t('users.quota_par_defaut_go_vide')}
-		<input class="field" type="number" min="0" step="0.1" bind:value={defaultQuotaGb} placeholder={t('users.illimite')} />
+		<input class="field" type="number" min="0" step="0.1" bind:value={defaultQuotaGb} placeholder={t('users.illimite')} disabled={!!locked.default_quota_bytes} />
+		{#if locked.default_quota_bytes}<small class="locked">{t('users.defini_par_variable', { name: locked.default_quota_bytes })}</small>{/if}
 	</label>
 	<label class="dq wide">{t('users.adresse_dimmich_par_defaut_proposee')}
-		<input class="field" type="url" bind:value={immichDefault} placeholder={t('users.https_photos_mon_serveur_fr')} autocomplete="off" spellcheck="false" />
+		<input class="field" type="url" bind:value={immichDefault} placeholder={t('users.https_photos_mon_serveur_fr')} autocomplete="off" spellcheck="false" disabled={!!locked.immich_url} />
+		{#if locked.immich_url}<small class="locked">{t('users.defini_par_variable', { name: locked.immich_url })}</small>{/if}
 	</label>
 	<button class="btn filled" onclick={saveSettings}>{t('settings.enregistrer')}</button>
 </div>
@@ -223,6 +236,16 @@
 		gap: 6px;
 		color: var(--text-2);
 		font-size: 12px;
+	}
+	.stack {
+		display: flex;
+		flex-direction: column;
+	}
+	/* Fixed by a DRIVICH_CONFIG_* variable: read-only, and says where it comes from. */
+	.locked {
+		color: var(--text-2);
+		font-size: 12px;
+		max-width: 360px;
 	}
 	.dq.wide .field {
 		width: min(360px, 100%);

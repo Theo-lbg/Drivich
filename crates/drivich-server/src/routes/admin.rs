@@ -161,11 +161,37 @@ async fn retry_jobs(State(st): State<AppState>, AdminUser(_): AdminUser) -> ApiR
 }
 
 async fn read_settings(st: &AppState) -> ApiResult<Json<Value>> {
+    // Fixed by DRIVICH_CONFIG_* variables: shown read-only, refused by PUT.
+    let locked: Vec<Value> = st
+        .cfg
+        .settings_overrides
+        .iter()
+        .map(|o| json!({ "key": o.key, "env": o.env }))
+        .collect();
     Ok(Json(json!({
         "allow_signup": settings::get_bool(&st.pool, settings::ALLOW_SIGNUP, false).await?,
         "default_quota_bytes": settings::get_i64(&st.pool, settings::DEFAULT_QUOTA).await?,
         "immich_url": settings::effective_immich_url(&st.pool, None).await?,
+        "locked": locked,
     })))
+}
+
+/// Refuses the whole request, before any write, if it touches a locked setting.
+fn ensure_unlocked(st: &AppState, b: &SettingsBody) -> Result<(), CoreError> {
+    let sent = [
+        (settings::ALLOW_SIGNUP, b.allow_signup.is_some()),
+        (settings::DEFAULT_QUOTA, b.default_quota_bytes.is_some()),
+        (settings::IMMICH_URL, b.immich_url.is_some()),
+    ];
+    for o in &st.cfg.settings_overrides {
+        if sent.iter().any(|(k, s)| *s && *k == o.key) {
+            return Err(CoreError::bad(format!(
+                "{} is set by the environment variable {} and cannot be changed here",
+                o.key, o.env
+            )));
+        }
+    }
+    Ok(())
 }
 
 async fn get_settings(
@@ -190,6 +216,7 @@ async fn put_settings(
     AdminUser(_): AdminUser,
     Json(b): Json<SettingsBody>,
 ) -> ApiResult<Json<Value>> {
+    ensure_unlocked(&st, &b)?;
     if let Some(v) = b.allow_signup {
         settings::set(&st.pool, settings::ALLOW_SIGNUP, &json!(v)).await?;
     }

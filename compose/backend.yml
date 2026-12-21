@@ -51,6 +51,10 @@ services:
       DRIVICH_MAX_ZIP_STREAMS: ${DRIVICH_MAX_ZIP_STREAMS:-4}
       DRIVICH_UPLOAD_TTL_HOURS: ${DRIVICH_UPLOAD_TTL_HOURS:-48}
       DRIVICH_ONLYOFFICE_JWT_SECRET: ${DRIVICH_ONLYOFFICE_JWT_SECRET:-}
+      # Admin settings fixed from here (read-only on the admin page; empty = not set).
+      DRIVICH_CONFIG_ALLOW_SIGNUP: ${DRIVICH_CONFIG_ALLOW_SIGNUP:-}
+      DRIVICH_CONFIG_DEFAULT_QUOTA_BYTES: ${DRIVICH_CONFIG_DEFAULT_QUOTA_BYTES:-}
+      DRIVICH_CONFIG_IMMICH_URL: ${DRIVICH_CONFIG_IMMICH_URL:-}
       RUST_LOG: ${RUST_LOG:-info}
     # Run as the owner of UPLOAD_LOCATION (scripts/init-env.sh sets these to your user).
     user: "${DRIVICH_UID:-10001}:${DRIVICH_GID:-10001}"

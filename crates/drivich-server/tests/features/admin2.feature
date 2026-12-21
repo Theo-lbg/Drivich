@@ -71,3 +71,27 @@ Feature: More administration
       {"quota_bytes":null,"is_admin":true}
       """
     Then the status is 200
+
+  Scenario: A setting fixed by an environment variable is read-only for administrators
+    Given the environment variable DRIVICH_CONFIG_ALLOW_SIGNUP is "false"
+    When Root sends GET "/admin/settings"
+    Then the status is 200
+    And the JSON at "/locked" has 1 items
+    And the JSON at "/locked/0/key" is "allow_signup"
+    And the JSON at "/locked/0/env" is "DRIVICH_CONFIG_ALLOW_SIGNUP"
+    When Root sends PUT "/admin/settings" with JSON:
+      """
+      {"allow_signup": true}
+      """
+    Then the status is 400
+    When Root sends PUT "/admin/settings" with JSON:
+      """
+      {}
+      """
+    Then the status is 200
+    And the JSON at "/locked" has 1 items
+
+  Scenario: Without DRIVICH_CONFIG_* variables nothing is locked
+    When Root sends GET "/admin/settings"
+    Then the status is 200
+    And the JSON at "/locked" has 0 items

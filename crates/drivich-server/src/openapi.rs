@@ -143,6 +143,15 @@ pub struct AdminSettings {
     pub allow_signup: bool,
     pub default_quota_bytes: Option<i64>,
     pub immich_url: Option<String>,
+    /// Settings fixed by a `DRIVICH_CONFIG_*` environment variable: read-only here.
+    pub locked: Vec<LockedSetting>,
+}
+#[derive(Serialize, ToSchema)]
+pub struct LockedSetting {
+    /// allow_signup, default_quota_bytes or immich_url
+    pub key: String,
+    /// The variable that sets it, e.g. DRIVICH_CONFIG_ALLOW_SIGNUP
+    pub env: String,
 }
 #[derive(Serialize, ToSchema)]
 pub struct DatabaseInfo {
@@ -717,6 +726,7 @@ fn admin_download_backup() {}
         AdminUserRow,
         AdminUsers,
         AdminSettings,
+        LockedSetting,
         DatabaseInfo,
         Counts,
         Limits,

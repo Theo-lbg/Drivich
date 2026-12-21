@@ -13,7 +13,8 @@ Drivich est un projet open source (AGPL-3.0-or-later). Les contributions sont bi
    ```
 4. Chaque nouveau fichier source commence par l'en-tête :
    `SPDX-License-Identifier: AGPL-3.0-or-later` et `Copyright (c) <année> <auteur>`.
-5. En soumettant une PR, vous acceptez que votre contribution soit publiée sous la licence du projet.
+5. **Changement incompatible** (une installation existante, un client de l'API ou le `docker-compose.yml` demande une action après la mise à jour) : ajoutez le libellé `breaking-change`, mettez `!` dans le titre (`feat(search)!: …`) et décrivez ce qu'il faut faire sous « Non publié » dans [docs/UPGRADING.md](docs/UPGRADING.md). Les notes de version reprennent cette section, et l'application avertit les administrateurs avant qu'ils mettent à jour.
+6. En soumettant une PR, vous acceptez que votre contribution soit publiée sous la licence du projet.
 
 ## Tests et qualité
 
