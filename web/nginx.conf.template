@@ -64,6 +64,9 @@ server {
         proxy_send_timeout 3600s;
         # With the port: the API compares it with the browser's Origin.
         proxy_set_header Host $http_host;
+        # Set here, never passed through from the client: the API trusts it
+        # (DRIVICH_TRUST_PROXY) for the same comparison.
+        proxy_set_header X-Forwarded-Host $http_host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;

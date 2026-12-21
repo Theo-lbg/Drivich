@@ -70,7 +70,8 @@ pub fn client_ip(headers: &HeaderMap, trust_proxy: bool) -> String {
 pub async fn require_csrf_header(State(st): State<AppState>, req: Request, next: Next) -> Response {
     let safe = matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
     // The Document Server calls back without cookies; it authenticates with a signed token.
-    let callback = req.uri().path().contains("/office/callback/");
+    // Paths are relative to /api/v1 here (nested router).
+    let callback = req.uri().path().starts_with("/office/callback/");
     if !safe && !callback {
         if !req.headers().contains_key("x-drivich-csrf") {
             return csrf_refusal("Missing X-Drivich-CSRF header");
