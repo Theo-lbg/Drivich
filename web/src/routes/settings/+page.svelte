@@ -220,7 +220,7 @@
 		border-radius: 50%;
 		background: var(--accent);
 		color: var(--on-accent);
-		border: 2px solid var(--surface);
+		border: 2px solid var(--panel);
 	}
 	.avatar-actions {
 		display: flex;

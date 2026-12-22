@@ -150,7 +150,7 @@
 		padding: 0 20px 0 16px;
 		border: 0;
 		border-radius: 16px;
-		background: var(--card);
+		background: var(--new-bg);
 		box-shadow: var(--shadow-1);
 		color: var(--text);
 		font-family: var(--font);
@@ -178,7 +178,7 @@
 		align-items: center;
 		gap: 12px;
 		height: 32px;
-		padding: 0 12px 0 12px;
+		padding: 0 1rem;
 		border-radius: 16px;
 		color: var(--text);
 		text-decoration: none;
@@ -198,19 +198,20 @@
 		padding: 0;
 		gap: 0;
 	}
-	.item.drive:hover {
-		background: transparent;
+	.item.drive:not(.act):hover {
+		background: var(--hover-bg);
 	}
 	.item.drive.act {
 		background: var(--accent-soft);
 	}
+	/* The arrow sits in the row's left padding, so the folder icon lines up with the other rows (as in Drive). */
 	.tw {
-		width: 24px;
+		width: 1rem;
 		height: 40px;
+		flex: none;
 		border: 0;
 		background: transparent;
 		padding: 0;
-		margin-left: -4px;
 		color: var(--text-2);
 		display: inline-flex;
 		align-items: center;
@@ -227,15 +228,13 @@
 		text-decoration: none;
 		border-radius: 16px;
 	}
-	.item.drive:not(.act) .lnk:hover {
-		background: var(--hover-bg);
-	}
 	.tree {
 		margin: 2px 0 4px 8px;
 	}
 	.foot {
 		margin-top: auto;
-		padding: 16px 12px 0;
+		/* Same inset as the rows' icons, so the storage block lines up with them (as in Drive). */
+		padding: 16px 1rem 0;
 	}
 	.storage {
 		padding: 0;
@@ -347,7 +346,8 @@
 			gap: 12px;
 			height: 64px;
 			margin: 0 -8px 8px -12px;
-			padding: 0 24px;
+			/* The drawer's own inset plus the rows' padding: the logo lines up with the icons below. */
+			padding: 0 1.75rem;
 			border-bottom: 1px solid var(--line);
 			color: var(--text-2);
 			font-family: var(--font);

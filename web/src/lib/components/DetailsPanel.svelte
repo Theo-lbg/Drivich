@@ -159,7 +159,7 @@
 			right: 0;
 			top: 0;
 			bottom: 0;
-			background: var(--surface);
+			background: var(--panel);
 			box-shadow: var(--shadow-2);
 			z-index: 20;
 			width: min(360px, 100%);

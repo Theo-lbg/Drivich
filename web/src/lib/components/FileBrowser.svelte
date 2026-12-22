@@ -861,7 +861,7 @@
 		flex: 1;
 		min-width: 0;
 		display: flex;
-		background: var(--surface);
+		background: var(--panel);
 		border-radius: var(--radius-panel);
 		overflow: hidden;
 		outline: none;
@@ -1006,7 +1006,7 @@
 		position: sticky;
 		top: 0;
 		z-index: 2;
-		background: var(--surface);
+		background: var(--panel);
 		min-height: 48px;
 		border-bottom: 1px solid var(--line);
 		color: var(--text-2);
@@ -1032,6 +1032,11 @@
 		align-items: center;
 		gap: 12px;
 		min-width: 0;
+	}
+	/* As in Drive, a file's icon and name sit a little to the right of the column header
+	   (one em: the shift follows the text size, on every screen). */
+	.row:not(.head-row) .c-name {
+		padding-left: 1em;
 	}
 	.c-owner,
 	.c-date,

@@ -122,7 +122,7 @@
 		flex: 1;
 		min-width: 0;
 		overflow: auto;
-		background: var(--surface);
+		background: var(--panel);
 		border-radius: var(--radius-panel);
 		padding: 24px 32px 40px;
 	}
