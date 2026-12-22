@@ -10,6 +10,7 @@
 	color-scheme: light;
 	--bg: #f8fafd;
 	--surface: #ffffff;
+	--panel: #ffffff;
 	--surface-2: #f0f4f9;
 	--card: #ffffff;
 	--card-hover: #f0f4f9;
@@ -37,6 +38,7 @@
 	--shadow-2: 0 1px 3px rgba(60, 64, 67, 0.3), 0 4px 8px 3px rgba(60, 64, 67, 0.15);
 	--shadow-menu: 0 2px 6px 2px rgba(60, 64, 67, 0.15), 0 1px 2px rgba(60, 64, 67, 0.3);
 	--bar-bg: #dde3ea;
+	--new-bg: #ffffff;
 	--new-hover: #f2f6fc;
 	--icon-gray: #5f6368;
 	--scroll: #c4c7c5;
@@ -70,8 +72,9 @@
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
 		color-scheme: dark;
-		--bg: #131314;
+		--bg: #1b1b1b;
 		--surface: #131314;
+		--panel: #131314;
 		--surface-2: #1e1f20;
 		--card: #1e1f20;
 		--card-hover: #282a2c;
@@ -99,7 +102,8 @@
 		--shadow-2: 0 1px 3px rgba(0, 0, 0, 0.6), 0 4px 8px 3px rgba(0, 0, 0, 0.4);
 		--shadow-menu: 0 2px 6px 2px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.6);
 		--bar-bg: #444746;
-		--new-hover: #2b2d30;
+		--new-bg: #37393b;
+		--new-hover: #454748;
 		--icon-gray: #c4c7c5;
 		--scroll: #5f6368;
 		--scroll-hover: #8e918f;
@@ -117,8 +121,9 @@
 
 :root[data-theme='dark'] {
 	color-scheme: dark;
-	--bg: #131314;
+	--bg: #1b1b1b;
 	--surface: #131314;
+	--panel: #131314;
 	--surface-2: #1e1f20;
 	--card: #1e1f20;
 	--card-hover: #282a2c;
@@ -146,7 +151,8 @@
 	--shadow-2: 0 1px 3px rgba(0, 0, 0, 0.6), 0 4px 8px 3px rgba(0, 0, 0, 0.4);
 	--shadow-menu: 0 2px 6px 2px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.6);
 	--bar-bg: #444746;
-	--new-hover: #2b2d30;
+	--new-bg: #37393b;
+	--new-hover: #454748;
 	--icon-gray: #c4c7c5;
 	--scroll: #5f6368;
 	--scroll-hover: #8e918f;
@@ -159,6 +165,18 @@
 	--file-blue: #8ab4f8;
 	--ill-green: #1e4620;
 	--ill-yellow: #5c4a00;
+}
+
+/* Phone layout, dark: the content fills the screen, so the page and the panel share one colour (no edge). */
+@media (max-width: 900px) and (prefers-color-scheme: dark) {
+	:root:not([data-theme='light']) {
+		--bg: var(--surface);
+	}
+}
+@media (max-width: 900px) {
+	:root[data-theme='dark'] {
+		--bg: var(--surface);
+	}
 }
 
 *,

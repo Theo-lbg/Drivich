@@ -40,7 +40,7 @@
 		flex: 1;
 		min-width: 0;
 		display: flex;
-		background: var(--surface);
+		background: var(--panel);
 		border-radius: var(--radius-panel);
 		overflow: hidden;
 	}
