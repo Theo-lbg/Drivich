@@ -5,6 +5,7 @@ use crate::auth;
 use crate::db::Pool;
 use crate::error::{CoreError, Result};
 use crate::models::{User, UserBrief};
+use crate::settings;
 use uuid::Uuid;
 
 const USER_COLS: &str = "id, email, name, password_hash, is_admin, disabled, quota_bytes, immich_url, avatar_version, locale, created_at";
@@ -32,12 +33,6 @@ fn clean_name(name: &str) -> Result<String> {
         return Err(CoreError::bad("invalid name"));
     }
     Ok(n.to_string())
-}
-
-pub async fn count(pool: &Pool) -> Result<i64> {
-    Ok(sqlx::query_scalar("SELECT count(*) FROM users")
-        .fetch_one(pool)
-        .await?)
 }
 
 pub async fn create(
@@ -72,8 +67,20 @@ pub async fn create(
     }
 }
 
-/// Create the very first account (administrator). Fails if any user exists,
-/// atomically, so two concurrent setups cannot both become admin.
+/// Whether the first-run setup has happened. Stored as a flag rather than
+/// derived from the users table, so losing or demoting the only administrator
+/// never reopens setup to whoever reaches the page first.
+pub async fn setup_completed(pool: &Pool) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM settings WHERE key = $1) OR EXISTS (SELECT 1 FROM users)",
+    )
+    .bind(settings::SETUP_COMPLETE)
+    .fetch_one(pool)
+    .await?)
+}
+
+/// Create the very first account (administrator) and record that setup is done,
+/// in one statement. A concurrent second setup fails on the flag's primary key.
 pub async fn create_first_admin(
     pool: &Pool,
     email: &str,
@@ -84,16 +91,28 @@ pub async fn create_first_admin(
     let name = clean_name(name)?;
     let hash = auth::hash_password(password)?;
     let sql = format!(
-        "INSERT INTO users (email, name, password_hash, is_admin) \
-         SELECT $1, $2, $3, true WHERE NOT EXISTS (SELECT 1 FROM users) RETURNING {USER_COLS}"
+        "WITH admin AS ( \
+           INSERT INTO users (email, name, password_hash, is_admin) \
+           SELECT $1, $2, $3, true \
+           WHERE NOT EXISTS (SELECT 1 FROM users) \
+             AND NOT EXISTS (SELECT 1 FROM settings WHERE key = $4) \
+           RETURNING {USER_COLS}), \
+         flag AS (INSERT INTO settings (key, value) SELECT $4, 'true'::jsonb FROM admin) \
+         SELECT * FROM admin"
     );
-    let u: Option<User> = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+    let done = || CoreError::conflict("setup already completed");
+    let u: Option<User> = match sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(email)
         .bind(name)
         .bind(hash)
+        .bind(settings::SETUP_COMPLETE)
         .fetch_optional(pool)
-        .await?;
-    u.ok_or_else(|| CoreError::conflict("setup already completed"))
+        .await
+    {
+        Err(sqlx::Error::Database(e)) if e.is_unique_violation() => return Err(done()),
+        r => r?,
+    };
+    u.ok_or_else(done)
 }
 
 pub async fn find_by_email(pool: &Pool, email: &str) -> Result<Option<User>> {

@@ -3186,7 +3186,8 @@
       "AdminSettings": {
         "type": "object",
         "required": [
-          "allow_signup"
+          "allow_signup",
+          "locked"
         ],
         "properties": {
           "allow_signup": {
@@ -3204,6 +3205,13 @@
               "string",
               "null"
             ]
+          },
+          "locked": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LockedSetting"
+            },
+            "description": "Settings fixed by a `DRIVICH_CONFIG_*` environment variable: read-only here."
           }
         }
       },
@@ -3817,6 +3825,23 @@
           },
           "role": {
             "type": "string"
+          }
+        }
+      },
+      "LockedSetting": {
+        "type": "object",
+        "required": [
+          "key",
+          "env"
+        ],
+        "properties": {
+          "env": {
+            "type": "string",
+            "description": "The variable that sets it, e.g. DRIVICH_CONFIG_ALLOW_SIGNUP"
+          },
+          "key": {
+            "type": "string",
+            "description": "allow_signup, default_quota_bytes or immich_url"
           }
         }
       },

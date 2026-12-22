@@ -428,7 +428,7 @@ export async function demoRequest<T>(method: string, rawPath: string, body?: any
 	if (/^\/admin\/users\//.test(path)) return { user: s.users[1], ok: true } as T;
 	if (path === '/admin/jobs/config') return { paused: [], limits: {}, kinds: ['thumbnail', 'checksum', 'purge_trash'] } as T;
 	if (path === '/admin/backups') return { items: [], enabled: false, keep: 14 } as T;
-	if (path === '/admin/settings') return { allow_signup: false, default_quota_bytes: null, immich_url: null } as T;
+	if (path === '/admin/settings') return { allow_signup: false, default_quota_bytes: null, immich_url: null, locked: [] } as T;
 	if (path.startsWith('/admin/')) return { queued: false, requeued: 0 } as T;
 
 	return err(404, 'not_found', 'Cette fonction n’est pas disponible dans la démo.');

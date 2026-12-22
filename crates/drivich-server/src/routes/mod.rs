@@ -36,7 +36,10 @@ pub fn router(state: AppState) -> Router {
         .merge(comments::routes())
         .merge(shares::routes())
         .merge(admin::routes())
-        .layer(middleware::from_fn(require_csrf_header));
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            require_csrf_header,
+        ));
 
     Router::new()
         .nest("/api/v1", api)

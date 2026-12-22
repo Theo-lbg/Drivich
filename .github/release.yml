@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (c) 2026 Theo-lbg
+#
+# Categories of the release notes GitHub generates from pull requests.
+# A PR labelled `breaking-change` lands under the 🚨 heading, which the app
+# detects to warn administrators before they update (web/src/lib/updates.ts).
+changelog:
+  exclude:
+    labels: [ignore-for-release]
+  categories:
+    - title: 🚨 Changements incompatibles
+      labels: [breaking-change]
+    - title: 🚀 Nouveautés
+      labels: [enhancement, feature]
+    - title: 🐛 Corrections
+      labels: [bug, fix]
+    - title: 🔧 Autres changements
+      labels: ["*"]

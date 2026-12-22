@@ -27,6 +27,9 @@ pub fn hash_password(password: &str) -> Result<String> {
     if password.len() > 1024 {
         return Err(CoreError::bad("password too long"));
     }
+    if password.trim().is_empty() {
+        return Err(CoreError::bad("password cannot be only spaces"));
+    }
     let hash = Argon2::default()
         .hash_password(password.as_bytes())
         .map_err(|e| CoreError::Internal(anyhow::anyhow!("password hashing failed: {e}")))?;
@@ -112,6 +115,14 @@ mod tests {
         let h = hash_password("correct horse battery").unwrap();
         assert!(verify_password("correct horse battery", &h));
         assert!(!verify_password("wrong password!!", &h));
+    }
+
+    #[test]
+    fn blank_passwords_are_rejected() {
+        assert!(hash_password(&" ".repeat(MIN_PASSWORD_LEN)).is_err());
+        assert!(hash_password(&"\t".repeat(MIN_PASSWORD_LEN + 2)).is_err());
+        // Spaces inside a real password are fine.
+        assert!(hash_password("  a passphrase  ").is_ok());
     }
 
     #[test]

@@ -1020,6 +1020,8 @@ export interface components {
             /** Format: int64 */
             default_quota_bytes?: number | null;
             immich_url?: string | null;
+            /** @description Settings fixed by a `DRIVICH_CONFIG_*` environment variable: read-only here. */
+            locked: components["schemas"]["LockedSetting"][];
         };
         AdminUserPatch: {
             disabled?: boolean | null;
@@ -1194,6 +1196,12 @@ export interface components {
             /** Format: date-time */
             revoked_at?: string | null;
             role: string;
+        };
+        LockedSetting: {
+            /** @description The variable that sets it, e.g. DRIVICH_CONFIG_ALLOW_SIGNUP */
+            env: string;
+            /** @description allow_signup, default_quota_bytes or immich_url */
+            key: string;
         };
         Login: {
             email: string;

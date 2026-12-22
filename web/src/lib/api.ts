@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Theo-lbg
 
 import type {
-	AdminOverview, AdminUserRow, BackupItem, CommentItem, Crumb, JobControls, ListView, LinkEntry, Me, NodeItem, Page, ShareEntry,
+	AdminOverview, AdminSettings, AdminUserRow, BackupItem, CommentItem, Crumb, JobControls, ListView, LinkEntry, Me, NodeItem, Page, ShareEntry,
 	ShareInfo, SortKey, Suggestion, User, UserBrief, VersionItem
 } from './types';
 
@@ -212,9 +212,9 @@ export const api = {
 	adminBackups: () => get<{ items: BackupItem[]; enabled: boolean; keep: number }>('/admin/backups'),
 	adminCreateBackup: () => post<{ queued: boolean }>('/admin/backups'),
 	adminRetryJobs: () => post<{ requeued: number }>('/admin/jobs/retry'),
-	adminSettings: () => get<{ allow_signup: boolean; default_quota_bytes: number | null; immich_url: string | null }>('/admin/settings'),
+	adminSettings: () => get<AdminSettings>('/admin/settings'),
 	adminSaveSettings: (b: { allow_signup?: boolean; default_quota_bytes?: number | null; immich_url?: string | null }) =>
-		put<{ allow_signup: boolean; default_quota_bytes: number | null; immich_url: string | null }>('/admin/settings', b)
+		put<AdminSettings>('/admin/settings', b)
 };
 
 // ---- URLs for <img>, <video>, downloads ------------------------------------------

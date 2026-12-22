@@ -39,7 +39,7 @@ Base : `/api/v1`. JSON partout, sauf octets de fichiers. Authentification par co
 Public (sans compte) : `GET /public/{token}` · `/public/{token}/nodes/{id}` · `/children` · `/download` · `/content` · `/thumbnail`.
 
 ## Administration (compte admin)
-`GET /admin/overview` · `GET|POST /admin/users` · `PATCH /admin/users/{id}` · `POST /admin/users/{id}/password` · `POST /admin/jobs/retry` · `GET|PUT /admin/settings` (inscriptions, quota par défaut, `immich_url` par défaut).
+`GET /admin/overview` · `GET|POST /admin/users` · `PATCH /admin/users/{id}` · `POST /admin/users/{id}/password` · `POST /admin/jobs/retry` · `GET|PUT /admin/settings` (inscriptions, quota par défaut, `immich_url` par défaut ; `locked: [{key, env}]` liste les réglages fixés par une variable `DRIVICH_CONFIG_*`, qu'un `PUT` refuse avec 400).
 
 `GET|PUT /admin/jobs/config` (pause, concurrence par type) · `GET|POST /admin/backups` · `GET /admin/backups/{name}/download` (dump `pg_dump` ; contient les empreintes de mots de passe, à protéger).
 

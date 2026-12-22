@@ -11,7 +11,7 @@ use drivich_core::nodes::{self, ListParams, SortBy, View};
 use drivich_core::storage::Storage;
 use drivich_core::uploads::{self, Limits};
 use drivich_core::{
-    archive, comments, db, jobs, office, perms, search, shares, thumbs, users, versions,
+    archive, comments, db, jobs, office, perms, search, settings, shares, thumbs, users, versions,
 };
 use futures_util::stream;
 use uuid::Uuid;
@@ -440,6 +440,94 @@ async fn pagination_is_stable_and_complete() {
             assert_eq!(seen.len(), 13, "{sort:?} desc={desc}");
             assert_eq!(dedup.len(), 13, "no duplicates for {sort:?} desc={desc}");
         }
+    }
+}
+
+#[tokio::test]
+async fn search_pages_by_cursor_without_gaps_or_duplicates() {
+    let c = ctx().await;
+    let a = user(&c, "pager").await;
+    let tag = Uuid::new_v4().simple().to_string();
+    // One exact match, two prefix matches, ten that only contain the text.
+    let mut names = vec![tag.clone(), format!("{tag}-a.txt"), format!("{tag}-b.txt")];
+    names.extend((0..10).map(|i| format!("x-{tag}-{i}.txt")));
+    for n in &names {
+        upload(&c, a, None, n, b"x").await;
+    }
+    let mut seen = Vec::new();
+    let mut cursor = None;
+    loop {
+        let page = search::search(
+            &c.pool,
+            a,
+            search::SearchParams {
+                q: Some(tag.clone()),
+                limit: 3,
+                cursor: cursor.take(),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert!(page.items.len() <= 3);
+        seen.extend(page.items.into_iter().map(|n| n.name));
+        match page.next_cursor {
+            Some(next) => cursor = Some(next),
+            None => break,
+        }
+    }
+    assert_eq!(seen.len(), names.len(), "{seen:?}");
+    let unique: std::collections::HashSet<_> = seen.iter().collect();
+    assert_eq!(unique.len(), names.len(), "no duplicates: {seen:?}");
+    // The rank order holds across pages: exact, then prefix, then the rest.
+    assert_eq!(seen[0], tag);
+    assert!(
+        seen[1].starts_with(&tag) && seen[2].starts_with(&tag),
+        "{seen:?}"
+    );
+    assert!(seen[3..].iter().all(|n| n.starts_with("x-")), "{seen:?}");
+
+    // Paging also works without a text query (rank is constant).
+    let first = search::search(
+        &c.pool,
+        a,
+        search::SearchParams {
+            owner: Some("me".into()),
+            limit: 5,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let next = first.next_cursor.expect("13 files, 5 per page");
+    let second = search::search(
+        &c.pool,
+        a,
+        search::SearchParams {
+            owner: Some("me".into()),
+            limit: 5,
+            cursor: Some(next),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let first_ids: Vec<_> = first.items.iter().map(|n| n.id).collect();
+    assert!(second.items.iter().all(|n| !first_ids.contains(&n.id)));
+
+    for bad in ["12", "not base64!", "e30"] {
+        let r = search::search(
+            &c.pool,
+            a,
+            search::SearchParams {
+                q: Some(tag.clone()),
+                cursor: Some(bad.into()),
+                limit: 3,
+                ..Default::default()
+            },
+        )
+        .await;
+        assert!(matches!(r, Err(CoreError::BadRequest(_))), "{bad}: {r:?}");
     }
 }
 
@@ -1302,4 +1390,109 @@ async fn office_previews_are_requested_once_and_degrade_without_a_converter() {
         state == "unsupported" || state == "failed",
         "state was {state}"
     );
+}
+
+/// A migrated, empty database of its own, for tests that need a fresh instance
+/// or write instance-wide settings. Drop it with [`drop_throwaway_db`].
+async fn throwaway_db() -> (db::Pool, db::Pool, String) {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL must point to a test PostgreSQL");
+    let admin = db::connect(&url, 1).await.unwrap();
+    let name = format!("drivich_test_{}", Uuid::new_v4().simple());
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let (base, _) = url.rsplit_once('/').unwrap();
+    let pool = db::connect(&format!("{base}/{name}"), 2).await.unwrap();
+    db::migrate(&pool).await.unwrap();
+    (admin, pool, name)
+}
+
+async fn drop_throwaway_db(admin: db::Pool, pool: db::Pool, name: String) {
+    pool.close().await;
+    sqlx::query(sqlx::AssertSqlSafe(format!("DROP DATABASE {name}")))
+        .execute(&admin)
+        .await
+        .unwrap();
+}
+
+/// First-run setup needs an empty instance.
+#[tokio::test]
+async fn setup_runs_once_and_stays_closed_without_users() {
+    let (admin, pool, name) = throwaway_db().await;
+
+    assert!(!users::setup_completed(&pool).await.unwrap());
+    let first =
+        users::create_first_admin(&pool, "root@example.test", "Root", "a-long-enough-password")
+            .await
+            .unwrap();
+    assert!(first.is_admin);
+    assert!(users::setup_completed(&pool).await.unwrap());
+    let again = users::create_first_admin(
+        &pool,
+        "other@example.test",
+        "Other",
+        "a-long-enough-password",
+    )
+    .await;
+    assert!(matches!(again, Err(CoreError::Conflict(_))), "{again:?}");
+
+    // Even with no account left (removed by hand), setup does not reopen.
+    sqlx::query("DELETE FROM users")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(users::setup_completed(&pool).await.unwrap());
+    let reopened =
+        users::create_first_admin(&pool, "evil@example.test", "Evil", "a-long-enough-password")
+            .await;
+    assert!(
+        matches!(reopened, Err(CoreError::Conflict(_))),
+        "{reopened:?}"
+    );
+    drop_throwaway_db(admin, pool, name).await;
+}
+
+/// DRIVICH_CONFIG_* values are written to the database, where every reader sees them.
+#[tokio::test]
+async fn environment_overrides_reach_every_reader() {
+    let (admin, pool, name) = throwaway_db().await;
+    let env = std::collections::HashMap::from([
+        ("DRIVICH_CONFIG_ALLOW_SIGNUP", "true"),
+        ("DRIVICH_CONFIG_DEFAULT_QUOTA_BYTES", "4096"),
+        ("DRIVICH_CONFIG_IMMICH_URL", "https://photos.example"),
+    ]);
+    let overrides = settings::overrides_from(|k| env.get(k).map(|v| v.to_string())).unwrap();
+    settings::apply_overrides(&pool, &overrides).await.unwrap();
+
+    assert!(
+        settings::get_bool(&pool, settings::ALLOW_SIGNUP, false)
+            .await
+            .unwrap()
+    );
+    let u = users::create(
+        &pool,
+        "q@example.test",
+        "Q",
+        "a-long-enough-password",
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        uploads::effective_quota(&pool, u.id).await.unwrap(),
+        Some(4096)
+    );
+    let immich = settings::effective_immich_url(&pool, None).await.unwrap();
+    assert!(immich.unwrap().starts_with("https://photos.example"));
+
+    // "none" clears a value that was set before.
+    let cleared = settings::overrides_from(|k| {
+        (k == "DRIVICH_CONFIG_DEFAULT_QUOTA_BYTES").then(|| "none".to_string())
+    })
+    .unwrap();
+    settings::apply_overrides(&pool, &cleared).await.unwrap();
+    assert_eq!(uploads::effective_quota(&pool, u.id).await.unwrap(), None);
+    drop_throwaway_db(admin, pool, name).await;
 }

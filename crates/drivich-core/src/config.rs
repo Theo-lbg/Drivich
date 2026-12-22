@@ -39,6 +39,8 @@ pub struct Config {
     pub office_server_url: String,
     /// Where the Document Server reaches this API (internal address).
     pub office_app_url: String,
+    /// Instance settings fixed by `DRIVICH_CONFIG_*` variables.
+    pub settings_overrides: Vec<crate::settings::Override>,
 }
 
 fn env_or(key: &str, default: &str) -> String {
@@ -87,6 +89,7 @@ impl Config {
             office_app_url: env_or("DRIVICH_ONLYOFFICE_APP_URL", "http://server:2283")
                 .trim_end_matches('/')
                 .to_string(),
+            settings_overrides: crate::settings::overrides_from(|k| std::env::var(k).ok())?,
         })
     }
 }

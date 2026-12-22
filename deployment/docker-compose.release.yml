@@ -48,10 +48,16 @@ services:
       DRIVICH_MAX_ZIP_STREAMS: ${DRIVICH_MAX_ZIP_STREAMS:-4}
       DRIVICH_UPLOAD_TTL_HOURS: ${DRIVICH_UPLOAD_TTL_HOURS:-48}
       DRIVICH_ONLYOFFICE_JWT_SECRET: ${DRIVICH_ONLYOFFICE_JWT_SECRET:-}
+      # Admin settings fixed from here (read-only on the admin page; empty = not set).
+      DRIVICH_CONFIG_ALLOW_SIGNUP: ${DRIVICH_CONFIG_ALLOW_SIGNUP:-}
+      DRIVICH_CONFIG_DEFAULT_QUOTA_BYTES: ${DRIVICH_CONFIG_DEFAULT_QUOTA_BYTES:-}
+      DRIVICH_CONFIG_IMMICH_URL: ${DRIVICH_CONFIG_IMMICH_URL:-}
       RUST_LOG: ${RUST_LOG:-info}
     user: "${DRIVICH_UID:-10001}:${DRIVICH_GID:-10001}"
     volumes:
       - ${UPLOAD_LOCATION:-./library}:/data
+      # Thumbnails and Office previews: rebuilt on demand, best on a fast local disk.
+      - ${CACHE_LOCATION:-${UPLOAD_LOCATION:-./library}/cache}:/data/cache
     mem_limit: ${DRIVICH_SERVER_MEM:-256m}
     networks: [backend, frontend]
 
@@ -69,6 +75,8 @@ services:
     user: "${DRIVICH_UID:-10001}:${DRIVICH_GID:-10001}"
     volumes:
       - ${UPLOAD_LOCATION:-./library}:/data
+      # Thumbnails and Office previews: rebuilt on demand, best on a fast local disk.
+      - ${CACHE_LOCATION:-${UPLOAD_LOCATION:-./library}/cache}:/data/cache
     mem_limit: ${DRIVICH_WORKER_MEM:-1536m}
     networks: [backend]
 
@@ -94,6 +102,7 @@ services:
     environment:
       DRIVICH_SERVER_URL: http://server:2283
       DRIVICH_OFFICE_URL: http://onlyoffice:80
+      DRIVICH_COOKIE_SECURE: ${DRIVICH_COOKIE_SECURE:-false}   # true = HTTPS: also sends HSTS
       TZ: ${TZ:-Etc/UTC}
     ports:
       - "${DRIVICH_BIND_ADDRESS:-0.0.0.0}:${DRIVICH_PORT:-2283}:8080"

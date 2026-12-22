@@ -29,7 +29,7 @@
 | **Mobile** | interface adaptée aux petits écrans et **installable** (manifeste + service worker qui ne met en cache que l'interface, jamais l'API ni vos fichiers) |
 | **Partage** | avec des utilisateurs (lecteur / commentateur / éditeur, hérité par les sous-dossiers), **liens publics** (expiration, révocation), « Partagés avec moi » |
 | **Langues** | interface en **français** (par défaut), English, Español et Deutsch ; choix par utilisateur dans Paramètres › Compte (ou « automatique » = langue du navigateur), aussi sur les pages de connexion ; ajouter une langue = un fichier JSON dans `web/src/lib/i18n/locales/` |
-| **Administration** | comptes, quotas, inscriptions, état du serveur, de la base et des tâches ; **pause et concurrence par type de tâche** ; **sauvegardes automatiques de la base** (dump quotidien, 14 conservés, téléchargeables) |
+| **Administration** | comptes, quotas, inscriptions (ces réglages peuvent aussi être fixés par des variables `DRIVICH_CONFIG_*`, voir `.env.example`), état du serveur, de la base et des tâches ; **pause et concurrence par type de tâche** ; **sauvegardes automatiques de la base** (dump quotidien, 14 conservés, téléchargeables) |
 | **Sécurité** | Argon2id, sessions révocables, CSRF, autorisations **uniquement côté serveur**, aucune synchronisation avec vos fichiers locaux |
 
 Limites connues (voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) : pas d'application mobile native (l'interface web est adaptée aux téléphones et **installable** comme application, PWA), l'édition de documents demande le conteneur ONLYOFFICE (~2-3 Go de RAM), pas encore d'extraction du texte des PDF et des documents Office pour la recherche ; l'API est décrite par un schéma **OpenAPI** généré ([docs/openapi.json](docs/openapi.json), servi aussi sur `/api/v1/openapi.json`) en plus de [docs/API.md](docs/API.md).
@@ -45,8 +45,8 @@ Limites connues (voir [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) : pas d'appl
 Deux façons : depuis une **release** (images déjà construites, rien à compiler : recommandé pour un serveur ou un mini PC) ou depuis les **sources** (la machine construit elle-même les images). Ouvrez ensuite <http://localhost:2283> (ou `http://<adresse-du-serveur>:2283` depuis une autre machine) : la première visite crée le compte **administrateur**.
 
 - Seul le port du web est publié ; la base n'est joignable que par l'API et le worker.
-- Données, avec les mêmes variables qu'Immich : `UPLOAD_LOCATION` (défaut `./library` : fichiers et miniatures) et `DB_DATA_LOCATION` (défaut `./postgres` : base). **Sauvegardez les deux ensemble.** `init-env.sh` crée ces dossiers et règle `DRIVICH_UID/GID` sur votre utilisateur pour que les conteneurs puissent y écrire.
-- Derrière HTTPS : mettez `DRIVICH_COOKIE_SECURE=true` dans `.env`.
+- Données, avec les mêmes variables qu'Immich : `UPLOAD_LOCATION` (défaut `./library` : fichiers et miniatures) et `DB_DATA_LOCATION` (défaut `./postgres` : base). **Sauvegardez les deux ensemble.** Facultatif, comme le `/cache` d'Immich 4 : `CACHE_LOCATION` (défaut `UPLOAD_LOCATION/cache`) place les miniatures et les aperçus Office, qui se reconstruisent seuls, sur un disque rapide (SSD) ; à renseigner si `UPLOAD_LOCATION` est un volume Docker plutôt qu'un dossier. `init-env.sh` crée ces dossiers et règle `DRIVICH_UID/GID` sur votre utilisateur pour que les conteneurs puissent y écrire.
+- Derrière HTTPS : mettez `DRIVICH_COOKIE_SECURE=true` dans `.env` (cela active aussi l'en-tête HSTS). Votre reverse proxy doit transmettre l'en-tête `Host` d'origine : l'API refuse une requête modifiante dont l'origine annoncée par le navigateur diffère.
 - Mémoire visée au repos : quelques dizaines de Mo pour le web et l'API, la base selon son usage ; limites réglables dans `.env`.
 
 ### Depuis une release (sans compilation)
@@ -103,6 +103,8 @@ Au démarrage, le serveur et le worker écrivent puis relisent un fichier `.driv
 
 ### Mise à jour et sauvegarde
 
+Avant de mettre à jour, lisez [docs/UPGRADING.md](docs/UPGRADING.md) ou les notes de la release : une section **🚨 Changements incompatibles** dit ce qu'il faut faire. L'administrateur voit aussi l'avertissement « Changement incompatible » dans la barre latérale.
+
 ```bash
 # Les migrations s'appliquent au démarrage, dans les deux cas.
 # Release : récupérez le docker-compose.yml de la nouvelle version (vos réglages restent dans .env)
@@ -114,7 +116,7 @@ docker compose exec database pg_dump -U drivich drivich > drivich.sql   # base
 tar czf drivich-library.tgz library                                         # fichiers
 ```
 
-À sauvegarder **ensemble** : la base (`pg_dump`) et `library/files` + `library/avatars`. `library/cache` (miniatures) se reconstruit seul ; `library/tmp` (téléversements en cours) peut être ignoré. Sauvegardez la base d'abord, puis les fichiers, ou arrêtez le serveur pendant la sauvegarde : sinon la base restaurée peut référencer des fichiers absents de la copie. La base ne contient **que** les métadonnées, jamais le contenu des fichiers, et les fichiers sont stockés sous des identifiants (`files/ab/cd/<uuid>`) : sans la base, ils ne sont pas lisibles par nom.
+À sauvegarder **ensemble** : la base (`pg_dump`) et `library/files` + `library/avatars`. `library/cache` (miniatures et aperçus, ou `CACHE_LOCATION`) se reconstruit seul ; `library/tmp` (téléversements en cours) peut être ignoré. Sauvegardez la base d'abord, puis les fichiers, ou arrêtez le serveur pendant la sauvegarde : sinon la base restaurée peut référencer des fichiers absents de la copie. La base ne contient **que** les métadonnées, jamais le contenu des fichiers, et les fichiers sont stockés sous des identifiants (`files/ab/cd/<uuid>`) : sans la base, ils ne sont pas lisibles par nom.
 
 ### Images de base épinglées
 

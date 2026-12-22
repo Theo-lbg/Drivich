@@ -79,6 +79,7 @@ impl Api {
             office_jwt_secret: None,
             office_server_url: "http://onlyoffice.invalid".into(),
             office_app_url: "http://server.invalid".into(),
+            settings_overrides: Vec::new(),
         };
         let mut w = Self {
             app: Router::new(),
@@ -571,6 +572,17 @@ async fn trusts_proxy(w: &mut Api) {
     w.rebuild();
 }
 
+#[given(expr = "the environment variable {word} is {string}")]
+async fn config_env(w: &mut Api, env: String, value: String) {
+    // Locks the setting for this scenario's server only; nothing is written to the
+    // shared database (that part is covered by drivich-core's integration tests).
+    let found = drivich_core::settings::overrides_from(|k| (k == env).then(|| value.clone()))
+        .expect("a valid DRIVICH_CONFIG_* value");
+    assert_eq!(found.len(), 1, "{env} is not a DRIVICH_CONFIG_* setting");
+    w.state_cfg.settings_overrides.extend(found);
+    w.rebuild();
+}
+
 #[given(expr = "the server accepts files up to {int} bytes")]
 async fn max_file(w: &mut Api, n: u64) {
     w.state_cfg.max_file_bytes = n;
@@ -625,6 +637,8 @@ async fn sends_signed(w: &mut Api, who: String, method: String, path: String, st
     let body = w.fill(step.docstring().expect("a JSON docstring"));
     let claims: Value = serde_json::from_str(&body).unwrap();
     let token = jwt(OFFICE_SECRET, &serde_json::json!({ "payload": claims }));
+    // Like the real Document Server: no CSRF header (the callback is exempt).
+    w.skip_csrf = true;
     w.send(
         &who,
         &method,
@@ -641,6 +655,7 @@ async fn sends_body_signed(w: &mut Api, who: String, method: String, path: Strin
     let body = w.fill(step.docstring().expect("a JSON docstring"));
     let mut claims: Value = serde_json::from_str(&body).unwrap();
     claims["token"] = Value::String(jwt(OFFICE_SECRET, &claims.clone()));
+    w.skip_csrf = true;
     w.send(
         &who,
         &method,
@@ -657,6 +672,7 @@ async fn sends_badly_signed(w: &mut Api, who: String, method: String, path: Stri
     let body = w.fill(step.docstring().expect("a JSON docstring"));
     let claims: Value = serde_json::from_str(&body).unwrap();
     let token = jwt("some-other-secret-value", &claims);
+    w.skip_csrf = true;
     w.send(
         &who,
         &method,
