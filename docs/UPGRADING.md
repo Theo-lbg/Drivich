@@ -13,6 +13,8 @@ Comment il sert :
 
 ## Non publié
 
+## v0.7.0
+
 ### 🚨 Changements incompatibles
 
 - **Recherche : nouveau format de curseur.** `GET /api/v1/search` pagine désormais par curseur *keyset* : `next_cursor` est une chaîne opaque, à renvoyer telle quelle dans `cursor`. L'ancien curseur numérique (un décalage, `cursor=50`) est refusé avec une erreur 400. *À faire* : seulement si vous avez des scripts qui calculent ce décalage eux-mêmes ; l'interface web n'est pas concernée.
